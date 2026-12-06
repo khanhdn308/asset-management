@@ -13,7 +13,7 @@ export type AssetField =
   | 'assignedTo'
   | 'location';
 
-export type EditableAssetField = Exclude<AssetField, 'assetTag' | 'assignedTo' | 'location'>;
+export type EditableAssetField = AssetField;
 
 export interface AssetRecord {
   id: string;
@@ -202,7 +202,11 @@ function normalizeCapacity(value: string): string {
 }
 
 function normalizeRam(value: string): string {
-  const cleaned = normalizeCapacity(value).replace(/\s*(?:ram|memory)$/i, '').trim();
+  const withStandardGigabytes = value.replace(
+    /\b([\d,]+(?:\.\d+)?)\s*gig(?:s|abytes?)?\b/gi,
+    '$1 GB',
+  );
+  const cleaned = normalizeCapacity(withStandardGigabytes).replace(/\s*(?:ram|memory)$/i, '').trim();
   const megabytes = cleaned.match(/^([\d,]+)\s*MB$/i);
   if (megabytes) {
     const gigabytes = Number(megabytes[1].replace(/,/g, '')) / 1024;
@@ -212,7 +216,7 @@ function normalizeRam(value: string): string {
 }
 
 function extractRam(text: string): string {
-  const candidates = [...text.matchAll(/\b([\d,]+)\s*(GB|G|MB|TB)\s*(?:RAM|memory)?\b/gi)];
+  const candidates = [...text.matchAll(/\b([\d,]+)\s*(GB|G|gig(?:s|abytes?)?|MB|TB)\s*(?:RAM|memory)?\b/gi)];
   if (candidates.length === 0) return '';
 
   const ramMarked = candidates.find((candidate) =>

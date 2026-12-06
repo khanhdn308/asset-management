@@ -30,6 +30,23 @@ function escapeCsv(value: string): string {
   return `"${safeValue.replace(/"/g, '""')}"`;
 }
 
+function normalizeIdentifier(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+function isDuplicateAsset(candidate: AssetRecord, existing: AssetRecord[]): boolean {
+  const serialNumber = normalizeIdentifier(candidate.serialNumber);
+  const assetTag = normalizeIdentifier(candidate.assetTag);
+  return existing.some((asset) => {
+    const existingSerialNumber = normalizeIdentifier(asset.serialNumber);
+    if (serialNumber && existingSerialNumber) {
+      return serialNumber === existingSerialNumber;
+    }
+
+    return assetTag !== '' && assetTag === normalizeIdentifier(asset.assetTag);
+  });
+}
+
 function downloadFile(name: string, content: string, mimeType: string) {
   const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
   const link = document.createElement('a');
@@ -102,9 +119,29 @@ export default function Page() {
       }
     }
 
-    if (additions.length > 0) {
-      setAssets((current) => [...current, ...additions]);
-      setMessage(`Added ${additions.length} ${additions.length === 1 ? 'asset' : 'assets'}.`);
+    const importedAssets: AssetRecord[] = [];
+    let skippedDuplicates = 0;
+    const knownAssets = [...assets];
+    for (const asset of additions) {
+      if (isDuplicateAsset(asset, knownAssets)) {
+        skippedDuplicates += 1;
+      } else {
+        importedAssets.push(asset);
+        knownAssets.push(asset);
+      }
+    }
+
+    if (importedAssets.length > 0) {
+      setAssets((current) => [...current, ...importedAssets]);
+    }
+    if (importedAssets.length > 0 || skippedDuplicates > 0) {
+      const addedLabel = `${importedAssets.length} ${importedAssets.length === 1 ? 'asset' : 'assets'}`;
+      const skippedLabel = `${skippedDuplicates} ${skippedDuplicates === 1 ? 'duplicate' : 'duplicates'}`;
+      setMessage(
+        skippedDuplicates > 0
+          ? `Added ${addedLabel}; skipped ${skippedLabel}.`
+          : `Added ${addedLabel}.`,
+      );
     }
     if (failures.length > 0) setError(failures.join(' · '));
     setIsImporting(false);
@@ -147,10 +184,13 @@ export default function Page() {
     { key: 'manufacturer', label: 'MANUFACTURER', width: '120px' },
     { key: 'model', label: 'MODEL', width: '200px' },
     { key: 'serialNumber', label: 'SERIAL NUMBER', width: '150px' },
+    { key: 'assetTag', label: 'ASSET TAG', width: '140px' },
     { key: 'cpu', label: 'PROCESSOR', width: '200px' },
     { key: 'ram', label: 'RAM', width: '90px' },
     { key: 'storage', label: 'STORAGE', width: '150px' },
     { key: 'screenSize', label: 'DISPLAY', width: '90px' },
+    { key: 'assignedTo', label: 'ASSIGNED TO', width: '160px' },
+    { key: 'location', label: 'LOCATION', width: '130px' },
   ];
 
   return (
